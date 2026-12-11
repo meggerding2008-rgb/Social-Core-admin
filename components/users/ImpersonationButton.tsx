@@ -37,7 +37,10 @@ export function ImpersonationButton({ userId, canImpersonate }: Props) {
   }
 
   return (
-    <div className="rounded-card border border-amber-200 bg-amber-50/80 p-5">
+    <div
+      id="impersonatie"
+      className="rounded-card border border-amber-200 bg-amber-50/80 p-5 scroll-mt-4"
+    >
       <h2 className="text-sm font-semibold text-brand-navy">Impersonatie</h2>
       <p className="mt-1 text-xs text-brand-accent">
         Alleen superadmin. Genereert een magic link (geen wachtwoord). Open

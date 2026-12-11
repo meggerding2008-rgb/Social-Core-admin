@@ -2,7 +2,11 @@ import {
   ForbiddenAdminError,
   requireAdmin,
 } from '@/lib/auth/require-admin';
-import { canManagePosts, canViewPosts } from '@/lib/auth/permissions';
+import {
+  canImpersonate,
+  canManagePosts,
+  canViewPosts,
+} from '@/lib/auth/permissions';
 import { listPostsForUser } from '@/lib/user-posts/queries';
 import { UserPostsPanel } from '@/components/users/UserPostsPanel';
 
@@ -39,6 +43,7 @@ export default async function UserPostsPage({
         userId={params.id}
         rows={rows}
         canMutate={canManagePosts(admin.profile.role)}
+        canImpersonate={canImpersonate(admin.profile.role)}
         status={status}
         q={q}
       />

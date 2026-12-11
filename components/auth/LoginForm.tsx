@@ -50,13 +50,10 @@ export function LoginForm({ nextPath, error }: Props) {
   }
 
   const fieldClass =
-    'mt-1 w-full rounded-[10px] border border-brand-border bg-brand-white px-3 py-2.5 text-sm text-brand-navy outline-none transition focus:border-brand-accent';
+    'mt-1 w-full rounded-[12px] border border-brand-border bg-brand-mist/40 px-3 py-2.5 text-sm text-brand-navy outline-none transition focus:border-brand-accent focus:bg-brand-white';
 
   return (
-    <form
-      onSubmit={onSubmit}
-      className="rounded-card border border-brand-border bg-brand-white p-6 sm:p-8"
-    >
+    <form onSubmit={onSubmit} className="space-y-0">
       {formError ? (
         <div
           className="mb-4 rounded-[10px] border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800"
@@ -93,7 +90,7 @@ export function LoginForm({ nextPath, error }: Props) {
       <button
         type="submit"
         disabled={pending}
-        className="mt-6 w-full rounded-[10px] border border-brand-navy bg-brand-navy px-4 py-2.5 text-sm font-semibold text-brand-white transition hover:border-brand-accent hover:bg-brand-accent disabled:cursor-not-allowed disabled:opacity-60"
+        className="mt-6 min-h-[44px] w-full rounded-[12px] border border-brand-navy bg-brand-navy px-4 py-2.5 text-sm font-semibold text-brand-white transition hover:border-brand-accent hover:bg-brand-accent disabled:cursor-not-allowed disabled:opacity-60"
       >
         {pending ? 'Bezig…' : 'Inloggen'}
       </button>

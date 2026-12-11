@@ -1,5 +1,6 @@
 'use server';
 
+/** Broadcast UI routes redirect to /popups; mutations remain for legacy data / dispatch only. */
 import { revalidatePath } from 'next/cache';
 import { requireAdmin } from '@/lib/auth/require-admin';
 import { logAdminAction } from '@/lib/audit/log';

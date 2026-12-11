@@ -5,12 +5,11 @@ import {
   requireAdmin,
 } from '@/lib/auth/require-admin';
 import { canManageSupport, canViewSupport } from '@/lib/auth/permissions';
-import { isSupportMessageStatus } from '@/lib/support/types';
 import { formatSupportDateTime } from '@/lib/support/labels';
-import { StatusBadge } from '@/components/support/StatusBadge';
 import { getUserProfile, listRecentSupportForUser } from '@/lib/users/queries';
 import { listWebsiteMessagesForUser } from '@/lib/web-support/queries';
 import { websiteMessageStatusLabel } from '@/lib/web-support/types';
+import { UserSupportTicketRow } from '@/components/support/UserSupportTicketRow';
 
 export const dynamic = 'force-dynamic';
 
@@ -45,14 +44,30 @@ export default async function UserSupportPage({
             App-supporttickets en websiteberichten voor deze gebruiker.
           </p>
         </div>
-        {canContact ? (
+        <div className="flex flex-wrap gap-2">
+          {canContact ? (
+            <>
+              <Link
+                href={`/app-support/new?userId=${user.id}`}
+                className="rounded-[10px] border border-brand-navy bg-brand-navy px-4 py-2 text-sm font-medium text-white hover:bg-brand-accent"
+              >
+                Nieuw bericht
+              </Link>
+              <Link
+                href={`/support/new?userId=${user.id}`}
+                className="rounded-[10px] border border-brand-border px-4 py-2 text-sm font-medium text-brand-navy hover:border-brand-accent"
+              >
+                Nieuw supportticket
+              </Link>
+            </>
+          ) : null}
           <Link
-            href={`/app-support/new?userId=${user.id}`}
-            className="rounded-[10px] border border-brand-navy bg-brand-navy px-4 py-2 text-sm font-medium text-white hover:bg-brand-accent"
+            href="/app-support"
+            className="rounded-[10px] border border-brand-border px-4 py-2 text-sm font-medium text-brand-navy hover:border-brand-accent"
           >
-            Nieuw bericht aan gebruiker
+            Alle app-support →
           </Link>
-        ) : null}
+        </div>
       </div>
 
       <section className="rounded-card border border-brand-border bg-brand-white p-5">
@@ -66,28 +81,11 @@ export default async function UserSupportPage({
         ) : (
           <ul className="mt-3 divide-y divide-brand-border">
             {ticketsResult.rows.map((ticket) => (
-              <li key={ticket.id} className="py-2">
-                <Link
-                  href={`/app-support/${ticket.id}`}
-                  className="flex flex-wrap items-center justify-between gap-2 hover:text-brand-accent"
-                >
-                  <span className="text-sm text-brand-navy">
-                    {ticket.subject || 'Zonder onderwerp'}
-                  </span>
-                  <span className="flex items-center gap-2">
-                    {isSupportMessageStatus(ticket.status) ? (
-                      <StatusBadge status={ticket.status} />
-                    ) : (
-                      <span className="text-xs text-brand-accent">
-                        {ticket.status}
-                      </span>
-                    )}
-                    <span className="text-xs text-brand-accent">
-                      {formatSupportDateTime(ticket.created_at)}
-                    </span>
-                  </span>
-                </Link>
-              </li>
+              <UserSupportTicketRow
+                key={ticket.id}
+                ticket={ticket}
+                canMutate={canContact}
+              />
             ))}
           </ul>
         )}

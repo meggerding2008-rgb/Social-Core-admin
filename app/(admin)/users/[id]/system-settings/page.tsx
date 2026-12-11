@@ -1,8 +1,13 @@
+import Link from 'next/link';
 import {
   ForbiddenAdminError,
   requireAdmin,
 } from '@/lib/auth/require-admin';
-import { canManageSettings, canViewSettings } from '@/lib/auth/permissions';
+import {
+  canImpersonate,
+  canManageSettings,
+  canViewSettings,
+} from '@/lib/auth/permissions';
 import { getContentSettings } from '@/lib/user-settings/queries';
 import { UserContentSettingsPanel } from '@/components/users/UserContentSettingsPanel';
 
@@ -28,6 +33,18 @@ export default async function UserSystemSettingsPage({
           Content- en planningsinstellingen (`content_settings`).
         </p>
       </div>
+      {canImpersonate(admin.profile.role) ? (
+        <div className="rounded-card border border-amber-200 bg-amber-50/80 px-4 py-3 text-sm text-brand-navy">
+          Sommige instellingen zijn alleen beschikbaar in de gebruikersapp.{' '}
+          <Link
+            href={`/users/${params.id}#impersonatie`}
+            className="font-medium text-brand-navy underline hover:text-brand-accent"
+          >
+            Open via impersonatie
+          </Link>
+        </div>
+      ) : null}
+
       {error ? (
         <div className="rounded-card border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
           {error}

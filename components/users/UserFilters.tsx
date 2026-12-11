@@ -4,12 +4,27 @@ type Props = {
   q?: string;
   plan?: string;
   status?: string;
+  paymentIssue?: string;
+  hasFailedPosts?: string;
+  hasOpenSupport?: string;
+  reviewOverdue?: string;
 };
 
 const selectClass =
   'rounded-[10px] border border-brand-border bg-brand-white px-3 py-2 text-sm text-brand-navy outline-none focus:border-brand-accent';
 
-export function UserFilters({ q, plan, status }: Props) {
+const checkClass =
+  'rounded-[4px] border-brand-border text-brand-navy focus:ring-brand-accent';
+
+export function UserFilters({
+  q,
+  plan,
+  status,
+  paymentIssue,
+  hasFailedPosts,
+  hasOpenSupport,
+  reviewOverdue,
+}: Props) {
   return (
     <form
       method="get"
@@ -54,6 +69,54 @@ export function UserFilters({ q, plan, status }: Props) {
           </select>
         </label>
       </div>
+
+      <fieldset className="mt-4">
+        <legend className="text-xs font-medium text-brand-navy">
+          Snelle filters
+        </legend>
+        <div className="mt-2 flex flex-wrap gap-4">
+          <label className="flex items-center gap-2 text-sm text-brand-navy">
+            <input
+              type="checkbox"
+              name="paymentIssue"
+              value="1"
+              defaultChecked={paymentIssue === '1'}
+              className={checkClass}
+            />
+            Betaalprobleem
+          </label>
+          <label className="flex items-center gap-2 text-sm text-brand-navy">
+            <input
+              type="checkbox"
+              name="hasFailedPosts"
+              value="1"
+              defaultChecked={hasFailedPosts === '1'}
+              className={checkClass}
+            />
+            Mislukte posts
+          </label>
+          <label className="flex items-center gap-2 text-sm text-brand-navy">
+            <input
+              type="checkbox"
+              name="hasOpenSupport"
+              value="1"
+              defaultChecked={hasOpenSupport === '1'}
+              className={checkClass}
+            />
+            Open support
+          </label>
+          <label className="flex items-center gap-2 text-sm text-brand-navy">
+            <input
+              type="checkbox"
+              name="reviewOverdue"
+              value="1"
+              defaultChecked={reviewOverdue === '1'}
+              className={checkClass}
+            />
+            Review achterstallig
+          </label>
+        </div>
+      </fieldset>
 
       <div className="mt-3 flex flex-wrap gap-2">
         <button

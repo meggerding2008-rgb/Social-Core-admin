@@ -3,14 +3,8 @@ import {
   ForbiddenAdminError,
   requireAdmin,
 } from '@/lib/auth/require-admin';
-import {
-  canImpersonate,
-  canManageUsers,
-  canViewSettings,
-} from '@/lib/auth/permissions';
+import { canManageUsers, canViewSettings } from '@/lib/auth/permissions';
 import { getUserProfile } from '@/lib/users/queries';
-import { UserAdminActions } from '@/components/users/UserAdminActions';
-import { ImpersonationButton } from '@/components/users/ImpersonationButton';
 import { UserProfileSettingsPanel } from '@/components/users/UserProfileSettingsPanel';
 
 export const dynamic = 'force-dynamic';
@@ -42,16 +36,12 @@ export default async function UserProfileSettingsPage({
           Profielinstellingen
         </h2>
         <p className="text-sm text-brand-accent">
-          Profiel, onboarding en accountacties voor {user.email ?? user.id}.
+          Profiel en onboarding voor {user.email ?? user.id}. Accountacties staan
+          op het overzicht-tab.
         </p>
       </div>
 
       <UserProfileSettingsPanel user={user} canMutate={canMutate} />
-      <ImpersonationButton
-        userId={user.id}
-        canImpersonate={canImpersonate(admin.profile.role)}
-      />
-      <UserAdminActions user={user} canMutate={canMutate} />
     </div>
   );
 }

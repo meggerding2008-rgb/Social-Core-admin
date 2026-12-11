@@ -1,6 +1,15 @@
+import type { AdminRole } from '@/lib/auth/types';
+import {
+  canManageContent,
+  canViewBilling,
+  canViewPosts,
+  canViewTeams,
+} from '@/lib/auth/permissions';
 import { createClient } from '@/lib/supabase/server';
+import { countPaymentHoldPosts } from '@/lib/queues/queries';
 import { listUsersNeedingReviews } from '@/lib/reviews/queries';
 import { getPopupDashboardCounts } from '@/lib/popups/queries';
+import { canReadSupport } from '@/lib/support/types';
 import {
   countFailedPublications,
   countPostsAwaitingAction,
@@ -81,7 +90,96 @@ async function latestFrom(
   }
 }
 
-export async function getDashboardData(): Promise<{
+const SUPPORT_OPS_LABELS = new Set([
+  'Openstaande App support',
+  'Nieuwe Web supportberichten',
+]);
+
+const CONTENT_OPS_LABELS = new Set([
+  'Reviews gepland',
+  'Reviews te maken',
+  'Openstaande pop-ups',
+]);
+
+function filterOpsCardsByRole(
+  cards: DashboardCard[],
+  role: AdminRole,
+): DashboardCard[] {
+  return cards
+    .filter((card) => {
+      if (!canReadSupport(role) && SUPPORT_OPS_LABELS.has(card.label)) {
+        return false;
+      }
+      if (role === 'support' && CONTENT_OPS_LABELS.has(card.label)) {
+        return false;
+      }
+      if (!canViewPosts(role)) {
+        if (
+          card.label === 'Posts die actie vragen' ||
+          card.label === 'Mislukte publicaties' ||
+          card.label === 'Posts met betalingshold'
+        ) {
+          return false;
+        }
+      }
+      if (!canViewBilling(role) && card.label === 'Mislukte betalingen') {
+        return false;
+      }
+      if (!canViewTeams(role) && card.label === 'Openstaande teamuitnodigingen') {
+        return false;
+      }
+      return true;
+    })
+    .map((card) => {
+      if (role === 'support' && card.hint && CONTENT_OPS_LABELS.has(card.label)) {
+        const { hint: _hint, ...rest } = card;
+        return rest;
+      }
+      return card;
+    });
+}
+
+function filterPopupCardsByRole(
+  cards: DashboardCard[],
+  role: AdminRole,
+): DashboardCard[] {
+  if (role === 'support' || !canManageContent(role)) {
+    return [];
+  }
+  return cards;
+}
+
+function filterActionsByRole(
+  actions: DashboardAction[],
+  role: AdminRole,
+): DashboardAction[] {
+  return actions.filter((action) => {
+    if (
+      !canReadSupport(role) &&
+      (action.id.startsWith('app-support-') ||
+        action.id.startsWith('web-support-'))
+    ) {
+      return false;
+    }
+    if (role === 'support') {
+      if (
+        action.id.startsWith('due-') ||
+        action.id === 'overdue-scheduled-reviews' ||
+        action.id === 'concepts' ||
+        action.id.startsWith('popups-')
+      ) {
+        return false;
+      }
+    }
+    if (!canViewPosts(role) && action.id === 'failed-pubs') return false;
+    if (!canViewBilling(role) && action.id === 'failed-payments') return false;
+    if (!canViewTeams(role) && action.id === 'open-invites') return false;
+    if (!canViewPosts(role) && action.id === 'payment-holds') return false;
+    return true;
+  });
+}
+
+export async function getDashboardData(role: AdminRole): Promise<{
   userCards: DashboardCard[];
   opsCards: DashboardCard[];
   popupDetailCards: DashboardCard[];
@@ -115,6 +213,7 @@ export async function getDashboardData(): Promise<{
     failedPubs,
     openInvites,
     failedPayments,
+    paymentHolds,
   ] = await Promise.all([
     countOrZero(
       supabase.from('users').select('id', { count: 'exact', head: true }),
@@ -238,6 +337,7 @@ export async function getDashboardData(): Promise<{
           'incomplete_expired',
         ]),
     ),
+    countPaymentHoldPosts(),
   ]);
 
   const userCards: DashboardCard[] = [
@@ -256,7 +356,7 @@ export async function getDashboardData(): Promise<{
 
   const reviewsToMake = dueUsers.filter((u) => u.overdue).length;
 
-  const opsCards: DashboardCard[] = [
+  const opsCardsRaw: DashboardCard[] = [
     {
       label: 'Nieuwe gebruikers (maand)',
       value: newUsersMonth,
@@ -285,13 +385,13 @@ export async function getDashboardData(): Promise<{
     {
       label: 'Posts die actie vragen',
       value: postsAwaiting,
-      href: '/users',
+      href: '/queues/awaiting-posts',
       hint: 'concept of goedgekeurd',
     },
     {
       label: 'Mislukte publicaties',
       value: failedPubs,
-      href: '/users',
+      href: '/queues/failed-posts',
     },
     {
       label: 'Reviews gepland',
@@ -307,13 +407,19 @@ export async function getDashboardData(): Promise<{
     {
       label: 'Openstaande teamuitnodigingen',
       value: openInvites,
-      href: '/users',
+      href: '/queues/team-invites',
     },
     {
       label: 'Mislukte betalingen',
       value: failedPayments,
-      href: '/users',
+      href: '/queues/payment-issues',
       hint: 'paused / past_due / unpaid / incomplete',
+    },
+    {
+      label: 'Posts met betalingshold',
+      value: paymentHolds,
+      href: '/queues/payment-holds',
+      hint: paymentHolds > 0 ? 'Gepauzeerd door betaling' : undefined,
     },
     {
       label: 'Openstaande pop-ups',
@@ -323,7 +429,9 @@ export async function getDashboardData(): Promise<{
     },
   ];
 
-  const popupDetailCards: DashboardCard[] = [
+  const opsCards = filterOpsCardsByRole(opsCardsRaw, role);
+
+  const popupDetailCardsRaw: DashboardCard[] = [
     {
       label: 'Actieve pop-ups',
       value: popupCounts.active,
@@ -346,7 +454,9 @@ export async function getDashboardData(): Promise<{
     },
   ];
 
-  const actions: DashboardAction[] = [];
+  const popupDetailCards = filterPopupCardsByRole(popupDetailCardsRaw, role);
+
+  const actionsRaw: DashboardAction[] = [];
 
   const { data: supportRows } = await supabase
     .from('support_messages')
@@ -361,7 +471,7 @@ export async function getDashboardData(): Promise<{
       subject?: string | null;
       status: string;
     };
-    actions.push({
+    actionsRaw.push({
       id: `app-support-${r.id}`,
       title: r.subject?.trim() || 'Open App supportvraag',
       meta: `App support · ${r.status}`,
@@ -384,7 +494,7 @@ export async function getDashboardData(): Promise<{
       sender_name?: string;
       status: string;
     };
-    actions.push({
+    actionsRaw.push({
       id: `web-support-${r.id}`,
       title: r.subject?.trim() || 'Nieuw websitebericht',
       meta: `Web support · ${r.sender_name || 'onbekend'}`,
@@ -394,32 +504,42 @@ export async function getDashboardData(): Promise<{
   }
 
   if (failedPubs > 0) {
-    actions.push({
+    actionsRaw.push({
       id: 'failed-pubs',
       title: `${failedPubs} post(s) met publicatiefout`,
-      meta: 'Controleer per gebruiker onder Posts',
-      href: '/users',
+      meta: 'Wachtrij mislukte publicaties',
+      href: '/queues/failed-posts',
       urgency: 'high',
     });
   }
 
   if (failedPayments > 0) {
-    actions.push({
+    actionsRaw.push({
       id: 'failed-payments',
       title: `${failedPayments} abonnement(en) met betaalprobleem`,
       meta: 'paused / past_due / unpaid / incomplete',
-      href: '/users',
+      href: '/queues/payment-issues',
       urgency: 'high',
     });
   }
 
   if (openInvites > 0) {
-    actions.push({
+    actionsRaw.push({
       id: 'open-invites',
       title: `${openInvites} openstaande teamuitnodiging(en)`,
       meta: 'Nog niet geaccepteerd',
-      href: '/users',
+      href: '/queues/team-invites',
       urgency: 'medium',
+    });
+  }
+
+  if (paymentHolds > 0) {
+    actionsRaw.push({
+      id: 'payment-holds',
+      title: `${paymentHolds} post(s) met betalingshold`,
+      meta: 'Gepauzeerd tot betaling is opgelost',
+      href: '/queues/payment-holds',
+      urgency: 'high',
     });
   }
 
@@ -431,7 +551,7 @@ export async function getDashboardData(): Promise<{
       status: string;
     };
     if (r.status !== 'open' && r.severity !== 'critical') continue;
-    actions.push({
+    actionsRaw.push({
       id: `error-${r.id}`,
       title: r.message.slice(0, 80),
       meta: `Fout · ${r.severity}`,
@@ -441,7 +561,7 @@ export async function getDashboardData(): Promise<{
   }
 
   for (const u of dueUsers.slice(0, 6)) {
-    actions.push({
+    actionsRaw.push({
       id: `due-${u.userId}`,
       title: `Review voor ${u.label}`,
       meta: `${u.frequencyLabel} · ${u.overdue ? 'achterstallig' : 'binnenkort'}`,
@@ -451,7 +571,7 @@ export async function getDashboardData(): Promise<{
   }
 
   if (overdueScheduledReviews > 0) {
-    actions.push({
+    actionsRaw.push({
       id: 'overdue-scheduled-reviews',
       title: `${overdueScheduledReviews} geplande review(s) met verstreken verzenddatum`,
       meta: 'Status nog gepland',
@@ -461,7 +581,7 @@ export async function getDashboardData(): Promise<{
   }
 
   if (conceptReviews > 0) {
-    actions.push({
+    actionsRaw.push({
       id: 'concepts',
       title: `${conceptReviews} contentreview(s) als concept`,
       meta: 'Nog niet gepland of verzonden',
@@ -471,7 +591,7 @@ export async function getDashboardData(): Promise<{
   }
 
   if (popupCounts.planned > 0) {
-    actions.push({
+    actionsRaw.push({
       id: 'popups-planned',
       title: `${popupCounts.planned} pop-up(s) gepland`,
       meta: 'Controleer startdatum en doelgroep',
@@ -481,7 +601,7 @@ export async function getDashboardData(): Promise<{
   }
 
   if (popupCounts.noEndDate > 0) {
-    actions.push({
+    actionsRaw.push({
       id: 'popups-no-end',
       title: `${popupCounts.noEndDate} pop-up(s) zonder einddatum`,
       meta: 'Overweeg een einddatum in te stellen',
@@ -489,6 +609,8 @@ export async function getDashboardData(): Promise<{
       urgency: 'low',
     });
   }
+
+  const actions = filterActionsByRole(actionsRaw, role);
 
   const activity: DashboardActivity[] = [];
   for (const log of recentAudit.data ?? []) {

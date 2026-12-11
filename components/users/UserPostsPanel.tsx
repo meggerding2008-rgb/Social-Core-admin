@@ -5,6 +5,7 @@ import { FormEvent, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   archiveUserPost,
+  clearPostPublishErrors,
   createUserPost,
   duplicateUserPost,
   setUserPostStatus,
@@ -16,11 +17,13 @@ import {
   type UserPostRow,
 } from '@/lib/user-posts/types';
 import { formatSupportDateTime } from '@/lib/support/labels';
+import { ImpersonatePublishLink } from '@/components/users/ImpersonatePublishLink';
 
 type Props = {
   userId: string;
   rows: UserPostRow[];
   canMutate: boolean;
+  canImpersonate?: boolean;
   status?: string;
   q?: string;
 };
@@ -32,6 +35,7 @@ export function UserPostsPanel({
   userId,
   rows,
   canMutate,
+  canImpersonate = false,
   status = 'all',
   q = '',
 }: Props) {
@@ -116,6 +120,19 @@ export function UserPostsPanel({
           Filters
         </button>
       </form>
+
+      {rows.some((r) => publishErrors(r).length > 0 || r.status === 'mislukt') &&
+      canImpersonate ? (
+        <div className="rounded-card border border-brand-border bg-brand-mist px-4 py-3 text-sm text-brand-navy">
+          <p>
+            De admin publiceert niet rechtstreeks. Gebruik impersonatie om opnieuw
+            te publiceren:
+          </p>
+          <div className="mt-2">
+            <ImpersonatePublishLink userId={userId} canImpersonate />
+          </div>
+        </div>
+      ) : null}
 
       {canMutate ? (
         <form onSubmit={onCreate} className="rounded-card border border-brand-border bg-brand-white p-5 space-y-3">
@@ -210,6 +227,12 @@ export function UserPostsPanel({
                           ? `gepland ${formatSupportDateTime(row.scheduled_for)}`
                           : formatSupportDateTime(row.created_at)}
                       </p>
+                      {row.payment_hold_at ? (
+                        <p className="mt-1 text-xs text-amber-800">
+                          Betalingshold sinds{' '}
+                          {formatSupportDateTime(row.payment_hold_at)}
+                        </p>
+                      ) : null}
                       {errors.length > 0 ? (
                         <p className="mt-1 text-xs text-red-700">{errors.join(' · ')}</p>
                       ) : null}
@@ -253,6 +276,39 @@ export function UserPostsPanel({
                           disabled={pending}
                           className="rounded-[8px] border border-brand-border px-2 py-1 text-xs"
                           onClick={() =>
+                            run(() =>
+                              setUserPostStatus({
+                                userId,
+                                postId: row.id,
+                                status: 'gepland',
+                              }),
+                            )
+                          }
+                        >
+                          Plannen
+                        </button>
+                        {errors.length > 0 ? (
+                          <button
+                            type="button"
+                            disabled={pending}
+                            className="rounded-[8px] border border-red-200 px-2 py-1 text-xs text-red-800"
+                            onClick={() =>
+                              run(() =>
+                                clearPostPublishErrors({
+                                  userId,
+                                  postId: row.id,
+                                }),
+                              )
+                            }
+                          >
+                            Fouten wissen
+                          </button>
+                        ) : null}
+                        <button
+                          type="button"
+                          disabled={pending}
+                          className="rounded-[8px] border border-brand-border px-2 py-1 text-xs"
+                          onClick={() =>
                             run(() => duplicateUserPost({ userId, postId: row.id }))
                           }
                         >
@@ -275,6 +331,14 @@ export function UserPostsPanel({
                         >
                           Archiveer
                         </button>
+                        {(errors.length > 0 || row.status === 'mislukt') &&
+                        canImpersonate ? (
+                          <ImpersonatePublishLink
+                            userId={userId}
+                            canImpersonate={canImpersonate}
+                            compact
+                          />
+                        ) : null}
                       </div>
                     ) : null}
                   </div>

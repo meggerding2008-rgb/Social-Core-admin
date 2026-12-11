@@ -1,23 +1,28 @@
 import type { Metadata } from 'next';
-import { Inter } from 'next/font/google';
+import { Plus_Jakarta_Sans } from 'next/font/google';
 import './globals.css';
 
-const inter = Inter({
+const sans = Plus_Jakarta_Sans({
   subsets: ['latin'],
-  variable: '--font-inter',
+  variable: '--font-sans',
   display: 'swap',
 });
 
 export const metadata: Metadata = {
-  title: 'Social Core Admin',
+  title: {
+    default: 'Admin Social Core',
+    template: '%s · Admin Social Core',
+  },
   description: 'Intern beheerportaal voor Social Core',
+  applicationName: 'Admin Social Core',
   icons: {
     icon: [
-      { url: '/favicon.ico', sizes: 'any' },
-      { url: '/favicon-16x16.png', sizes: '16x16', type: 'image/png' },
+      { url: '/favicon.png', type: 'image/png' },
       { url: '/favicon-32x32.png', sizes: '32x32', type: 'image/png' },
+      { url: '/favicon-16x16.png', sizes: '16x16', type: 'image/png' },
     ],
-    shortcut: '/favicon.ico',
+    apple: [{ url: '/apple-icon.png', type: 'image/png' }],
+    shortcut: '/favicon.png',
   },
 };
 
@@ -28,7 +33,9 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="nl">
-      <body className={`${inter.variable} min-h-screen font-sans antialiased`}>
+      <body
+        className={`${sans.variable} min-h-screen font-sans antialiased sc-app-bg`}
+      >
         {children}
       </body>
     </html>

@@ -58,7 +58,7 @@ export function canReadReviews(role: AdminRole): boolean {
 }
 
 export function canMutateReviews(role: AdminRole): boolean {
-  return role === 'superadmin' || role === 'content';
+  return role === 'superadmin' || role === 'content' || role === 'support';
 }
 
 export function isReviewStatus(value: unknown): value is ReviewStatus {

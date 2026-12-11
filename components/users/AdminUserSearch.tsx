@@ -53,8 +53,11 @@ export function AdminUserSearch() {
   }
 
   return (
-    <div ref={boxRef} className="relative min-w-[12rem] flex-1 max-w-sm">
-      <form onSubmit={onSubmit} className="flex gap-1">
+    <div
+      ref={boxRef}
+      className="relative min-w-0 flex-1 sm:min-w-[12rem] sm:max-w-sm"
+    >
+      <form onSubmit={onSubmit} className="flex gap-1.5">
         <label className="sr-only" htmlFor={`${listId}-q`}>
           Zoek gebruiker
         </label>
@@ -65,24 +68,24 @@ export function AdminUserSearch() {
           onChange={(e) => setQ(e.target.value)}
           onFocus={() => hits.length > 0 && setOpen(true)}
           placeholder="Zoek gebruiker…"
-          className="w-full rounded-[10px] border border-brand-border bg-brand-white px-3 py-1.5 text-sm text-brand-navy outline-none focus:border-brand-accent"
+          className="min-h-[40px] w-full rounded-[12px] border border-brand-border bg-brand-white px-3 py-2 text-sm text-brand-navy outline-none transition focus:border-brand-accent"
           autoComplete="off"
         />
         <button
           type="submit"
           disabled={pending || !q.trim()}
-          className="rounded-[10px] border border-brand-border px-3 py-1.5 text-sm font-medium text-brand-navy hover:bg-brand-mist disabled:opacity-50"
+          className="min-h-[40px] shrink-0 rounded-[12px] border border-brand-border px-3 py-2 text-sm font-medium text-brand-navy transition hover:bg-brand-mist disabled:opacity-50"
         >
           {pending ? '…' : 'Zoek'}
         </button>
       </form>
 
       {open ? (
-        <div className="absolute left-0 right-0 z-40 mt-1 max-h-64 overflow-auto rounded-[10px] border border-brand-border bg-brand-white shadow-md">
+        <div className="absolute left-0 right-0 z-40 mt-1.5 max-h-64 overflow-auto rounded-[12px] border border-brand-border bg-brand-white shadow-soft">
           {error ? (
-            <p className="px-3 py-2 text-sm text-red-700">{error}</p>
+            <p className="px-3 py-2.5 text-sm text-red-700">{error}</p>
           ) : hits.length === 0 ? (
-            <p className="px-3 py-2 text-sm text-brand-accent">
+            <p className="px-3 py-2.5 text-sm text-brand-accent">
               Geen gebruikers gevonden
             </p>
           ) : (
@@ -91,7 +94,7 @@ export function AdminUserSearch() {
                 <li key={hit.id}>
                   <button
                     type="button"
-                    className="block w-full px-3 py-2 text-left text-sm hover:bg-brand-mist"
+                    className="block w-full px-3 py-2.5 text-left text-sm transition hover:bg-brand-mist"
                     onClick={() => {
                       setOpen(false);
                       router.push(`/users/${hit.id}`);
@@ -101,7 +104,7 @@ export function AdminUserSearch() {
                       {hit.label}
                     </span>
                     {hit.email ? (
-                      <span className="mt-0.5 block text-xs text-brand-accent">
+                      <span className="mt-0.5 block break-all text-xs text-brand-accent">
                         {hit.email}
                       </span>
                     ) : null}

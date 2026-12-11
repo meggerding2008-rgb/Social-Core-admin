@@ -24,11 +24,15 @@ export type UserPostRow = {
   created_at: string;
   updated_at: string | null;
   is_favorite: boolean;
+  payment_hold_at: string | null;
   x_publish_error: string | null;
   linkedin_publish_error: string | null;
   facebook_publish_error: string | null;
   instagram_publish_error: string | null;
   threads_publish_error: string | null;
+  youtube_publish_error: string | null;
+  pinterest_publish_error: string | null;
+  tiktok_publish_error: string | null;
 };
 
 export function postStatusLabel(status: string | null | undefined): string {
@@ -59,5 +63,8 @@ export function publishErrors(row: UserPostRow): string[] {
     row.threads_publish_error && `Threads: ${row.threads_publish_error}`,
     row.x_publish_error && `X: ${row.x_publish_error}`,
     row.linkedin_publish_error && `LinkedIn: ${row.linkedin_publish_error}`,
+    row.youtube_publish_error && `YouTube: ${row.youtube_publish_error}`,
+    row.pinterest_publish_error && `Pinterest: ${row.pinterest_publish_error}`,
+    row.tiktok_publish_error && `TikTok: ${row.tiktok_publish_error}`,
   ].filter(Boolean) as string[];
 }

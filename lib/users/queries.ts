@@ -1,4 +1,6 @@
 import { createClient } from '@/lib/supabase/server';
+import { isPaymentIssueStatus } from '@/lib/user-billing/payment-labels';
+import { listUsersNeedingReviews } from '@/lib/reviews/queries';
 import {
   isAccountStatus,
   normalizePlanSlug,
@@ -14,7 +16,62 @@ export type UserListFilters = {
   q?: string;
   plan?: string;
   status?: string;
+  paymentIssue?: string;
+  hasFailedPosts?: string;
+  hasOpenSupport?: string;
+  reviewOverdue?: string;
 };
+
+function flagOn(value: string | undefined): boolean {
+  return value === '1' || value === 'true';
+}
+
+async function userIdsWithFailedPosts(): Promise<Set<string>> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from('posts')
+    .select('user_id')
+    .or(
+      'status.eq.mislukt,facebook_publish_error.not.is.null,instagram_publish_error.not.is.null,threads_publish_error.not.is.null,x_publish_error.not.is.null,linkedin_publish_error.not.is.null',
+    )
+    .limit(2000);
+
+  if (error) {
+    console.error('[users] failed-post filter:', error.message);
+    return new Set();
+  }
+  return new Set(
+    (data ?? [])
+      .map((row) => (row as { user_id?: string }).user_id)
+      .filter((id): id is string => typeof id === 'string'),
+  );
+}
+
+async function userIdsWithOpenSupport(): Promise<Set<string>> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from('support_messages')
+    .select('user_id')
+    .in('status', ['open', 'in_behandeling', 'beantwoord'])
+    .limit(2000);
+
+  if (error) {
+    console.error('[users] open-support filter:', error.message);
+    return new Set();
+  }
+  return new Set(
+    (data ?? [])
+      .map((row) => (row as { user_id?: string }).user_id)
+      .filter((id): id is string => typeof id === 'string'),
+  );
+}
+
+async function overdueReviewUserIds(): Promise<Set<string>> {
+  const schedules = await listUsersNeedingReviews({ soonDays: 0, limit: 500 });
+  return new Set(
+    schedules.filter((s) => s.overdue).map((s) => s.userId),
+  );
+}
 
 function mapSubscription(
   raw: unknown,
@@ -121,6 +178,25 @@ export async function listUsers(
       const fromUser = normalizePlanSlug(row.subscription_tier);
       return (fromSub ?? fromUser) === plan;
     });
+  }
+
+  if (flagOn(filters.paymentIssue)) {
+    rows = rows.filter((row) => isPaymentIssueStatus(row.subscription?.status));
+  }
+
+  if (flagOn(filters.hasFailedPosts)) {
+    const ids = await userIdsWithFailedPosts();
+    rows = rows.filter((row) => ids.has(row.id));
+  }
+
+  if (flagOn(filters.hasOpenSupport)) {
+    const ids = await userIdsWithOpenSupport();
+    rows = rows.filter((row) => ids.has(row.id));
+  }
+
+  if (flagOn(filters.reviewOverdue)) {
+    const ids = await overdueReviewUserIds();
+    rows = rows.filter((row) => ids.has(row.id));
   }
 
   return { rows, error: null };

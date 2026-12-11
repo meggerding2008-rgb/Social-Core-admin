@@ -193,6 +193,64 @@ export async function updateUserPost(input: {
   }
 }
 
+export async function rescheduleUserPost(input: {
+  userId: string;
+  postId: string;
+  scheduledFor: string;
+}): Promise<ActionResult> {
+  try {
+    const admin = await requirePostMutator();
+    const scheduledFor = localDateTimeToIso(input.scheduledFor);
+    if (!scheduledFor) {
+      throw new AppError('Ongeldige planningstijd.');
+    }
+
+    const supabase = await createClient();
+    const { data: before, error: beforeError } = await supabase
+      .from('posts')
+      .select('id, scheduled_for')
+      .eq('id', input.postId)
+      .eq('user_id', input.userId)
+      .maybeSingle();
+
+    if (beforeError || !before) {
+      throw new AppError('Post niet gevonden voor deze gebruiker.');
+    }
+
+    const { error } = await supabase
+      .from('posts')
+      .update({
+        scheduled_for: scheduledFor,
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', input.postId)
+      .eq('user_id', input.userId);
+
+    if (error) {
+      console.error('[user-posts] reschedule failed:', error.message);
+      throw new AppError('Planning kon niet worden bijgewerkt.');
+    }
+
+    await logAdminAction({
+      actorId: admin.id,
+      action: 'user.post.reschedule',
+      resourceType: 'posts',
+      resourceId: input.postId,
+      beforeState: before,
+      afterState: { scheduled_for: scheduledFor },
+      metadata: { userId: input.userId },
+    });
+
+    revalidatePostPaths(input.userId, input.postId);
+    return { ok: true, message: 'Planning bijgewerkt.' };
+  } catch (error) {
+    return {
+      ok: false,
+      error: toSafeErrorMessage(error, 'Planning kon niet worden bijgewerkt.'),
+    };
+  }
+}
+
 export async function setUserPostStatus(input: {
   userId: string;
   postId: string;
@@ -330,14 +388,58 @@ export async function clearPostPublishErrors(input: {
     const { data: before, error: beforeError } = await supabase
       .from('posts')
       .select(
-        'id, facebook_publish_error, instagram_publish_error, threads_publish_error, x_publish_error, linkedin_publish_error, status',
+        'id, facebook_publish_error, instagram_publish_error, threads_publish_error, x_publish_error, linkedin_publish_error, youtube_publish_error, pinterest_publish_error, tiktok_publish_error, status',
       )
       .eq('id', input.postId)
       .eq('user_id', input.userId)
       .maybeSingle();
 
     if (beforeError || !before) {
-      throw new AppError('Post niet gevonden.');
+      // Fallback without extended columns
+      const fallback = await supabase
+        .from('posts')
+        .select(
+          'id, facebook_publish_error, instagram_publish_error, threads_publish_error, x_publish_error, linkedin_publish_error, status',
+        )
+        .eq('id', input.postId)
+        .eq('user_id', input.userId)
+        .maybeSingle();
+      if (fallback.error || !fallback.data) {
+        throw new AppError('Post niet gevonden.');
+      }
+
+      const { error } = await supabase
+        .from('posts')
+        .update({
+          facebook_publish_error: null,
+          instagram_publish_error: null,
+          threads_publish_error: null,
+          x_publish_error: null,
+          linkedin_publish_error: null,
+          updated_at: new Date().toISOString(),
+        })
+        .eq('id', input.postId)
+        .eq('user_id', input.userId);
+
+      if (error) {
+        throw new AppError('Publicatiefouten konden niet worden gewist.');
+      }
+
+      await logAdminAction({
+        actorId: admin.id,
+        action: 'user.post.clear_publish_errors',
+        resourceType: 'posts',
+        resourceId: input.postId,
+        beforeState: fallback.data,
+        metadata: { userId: input.userId },
+      });
+
+      revalidatePostPaths(input.userId, input.postId);
+      return {
+        ok: true,
+        message:
+          'Fouten gewist. Opnieuw publiceren via de gebruikersapp / impersonatie.',
+      };
     }
 
     const { error } = await supabase
@@ -348,6 +450,9 @@ export async function clearPostPublishErrors(input: {
         threads_publish_error: null,
         x_publish_error: null,
         linkedin_publish_error: null,
+        youtube_publish_error: null,
+        pinterest_publish_error: null,
+        tiktok_publish_error: null,
         updated_at: new Date().toISOString(),
       })
       .eq('id', input.postId)
@@ -370,12 +475,90 @@ export async function clearPostPublishErrors(input: {
     return {
       ok: true,
       message:
-        'Fouten gewist. Opnieuw publiceren gebeurt via de gebruikersapp-workflow indien beschikbaar.',
+        'Fouten gewist. Opnieuw publiceren via de gebruikersapp / impersonatie.',
     };
   } catch (error) {
     return {
       ok: false,
       error: toSafeErrorMessage(error, 'Fouten wissen mislukt.'),
+    };
+  }
+}
+
+/**
+ * Clears payment_hold_at only. Does NOT restore subscription access —
+ * that remains Stripe webhook-driven.
+ */
+export async function clearPostPaymentHold(input: {
+  userId: string;
+  postId: string;
+  confirm: boolean;
+}): Promise<ActionResult> {
+  try {
+    const admin = await requirePostMutator();
+    if (!input.confirm) {
+      throw new AppError('Bevestig het wissen van de betalingshold.');
+    }
+
+    const supabase = await createClient();
+    const { data: before, error: beforeError } = await supabase
+      .from('posts')
+      .select('id, payment_hold_at, status, scheduled_for')
+      .eq('id', input.postId)
+      .eq('user_id', input.userId)
+      .maybeSingle();
+
+    if (beforeError) {
+      if (
+        beforeError.message.includes('payment_hold_at') ||
+        beforeError.code === '42703'
+      ) {
+        throw new AppError('Kolom payment_hold_at ontbreekt in de database.');
+      }
+      throw new AppError('Post niet gevonden.');
+    }
+    if (!before) throw new AppError('Post niet gevonden.');
+    if (!before.payment_hold_at) {
+      return { ok: true, message: 'Deze post had geen betalingshold.' };
+    }
+
+    const { error } = await supabase
+      .from('posts')
+      .update({
+        payment_hold_at: null,
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', input.postId)
+      .eq('user_id', input.userId);
+
+    if (error) {
+      throw new AppError('Betalingshold kon niet worden gewist.');
+    }
+
+    await logAdminAction({
+      actorId: admin.id,
+      action: 'user.post.clear_payment_hold',
+      resourceType: 'posts',
+      resourceId: input.postId,
+      beforeState: before,
+      afterState: { payment_hold_at: null },
+      metadata: {
+        userId: input.userId,
+        note: 'Alleen hold gewist; abonnementsstatus blijft via Stripe-webhook.',
+      },
+    });
+
+    revalidatePostPaths(input.userId, input.postId);
+    revalidatePath('/queues/payment-holds');
+    return {
+      ok: true,
+      message:
+        'Betalingshold gewist. Abonnementstoegang herstelt alleen via Stripe-webhook.',
+    };
+  } catch (error) {
+    return {
+      ok: false,
+      error: toSafeErrorMessage(error, 'Hold wissen mislukt.'),
     };
   }
 }

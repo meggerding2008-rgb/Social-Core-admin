@@ -2,7 +2,12 @@ import Image from 'next/image';
 import { SignOutButton } from '@/components/auth/SignOutButton';
 import { AdminNav, type NavEntry } from '@/components/layout/AdminNav';
 import { AdminUserSearch } from '@/components/users/AdminUserSearch';
-import { canViewUsers } from '@/lib/auth/permissions';
+import {
+  canViewBilling,
+  canViewPosts,
+  canViewTeams,
+  canViewUsers,
+} from '@/lib/auth/permissions';
 import type { AdminUser } from '@/lib/auth/types';
 import { canReadCms } from '@/lib/content/types';
 import { getSupportBadgeCounts } from '@/lib/nav/badges';
@@ -18,6 +23,8 @@ export async function AdminShell({ admin, children }: Props) {
   const showSupport = canReadSupport(role);
   const showUserSearch = canViewUsers(role);
   const showCms = canReadCms(role);
+  const showQueues =
+    canViewPosts(role) || canViewBilling(role) || canViewTeams(role);
   const badges = showSupport
     ? await getSupportBadgeCounts(role)
     : { appSupport: 0, webSupport: 0 };
@@ -44,6 +51,10 @@ export async function AdminShell({ admin, children }: Props) {
   }
 
   entries.push({ type: 'link', href: '/reviews', label: 'Reviews' });
+
+  if (showQueues) {
+    entries.push({ type: 'link', href: '/queues', label: 'Wachtrijen' });
+  }
 
   if (showCms) {
     entries.push({ type: 'link', href: '/content', label: 'Content' });
@@ -75,9 +86,9 @@ export async function AdminShell({ admin, children }: Props) {
   );
 
   return (
-    <div className="min-h-screen lg:grid lg:grid-cols-[240px_1fr]">
-      <aside className="border-b border-brand-border bg-brand-navy text-brand-white lg:border-b-0 lg:border-r">
-        <div className="px-5 py-6">
+    <div className="min-h-screen lg:grid lg:grid-cols-[248px_1fr]">
+      <aside className="border-b border-white/10 bg-brand-navy text-brand-white lg:sticky lg:top-0 lg:flex lg:h-screen lg:flex-col lg:border-b-0 lg:border-r lg:border-brand-navy/40">
+        <div className="px-5 pb-3 pt-5 lg:pb-4 lg:pt-7">
           <Image
             src="/logo-social-core.png"
             alt="Social Core"
@@ -86,32 +97,40 @@ export async function AdminShell({ admin, children }: Props) {
             className="h-8 w-auto brightness-0 invert"
             priority
           />
-          <p className="mt-3 text-sm font-medium text-white/80">
-            Admin Dashboard
+          <p className="mt-2.5 text-[13px] font-medium tracking-wide text-white/70">
+            Admin Social Core
           </p>
         </div>
-        <AdminNav entries={entries} />
+        <div className="min-h-0 flex-1 pb-safe lg:overflow-y-auto">
+          <AdminNav entries={entries} />
+        </div>
       </aside>
 
-      <div className="flex min-h-screen flex-col bg-brand-mist">
-        <header className="flex flex-wrap items-center justify-between gap-4 border-b border-brand-border bg-brand-white px-5 py-4">
-          <div className="min-w-0">
-            <p className="truncate text-sm font-medium text-brand-navy">
-              {admin.fullName}
-            </p>
-            <p className="text-xs text-brand-accent">
-              Rol: {admin.profile.role}
-              {admin.platformRoleClaim
-                ? ` · JWT: ${admin.platformRoleClaim}`
-                : ' · JWT-claim ontbreekt (opnieuw inloggen)'}
-            </p>
-          </div>
-          <div className="flex flex-1 flex-wrap items-center justify-end gap-3">
-            {showUserSearch ? <AdminUserSearch /> : null}
-            <SignOutButton />
+      <div className="flex min-h-screen min-w-0 flex-col">
+        <header className="sticky top-0 z-30 border-b border-brand-border/80 bg-brand-white/90 px-4 py-3 shadow-header backdrop-blur-md sm:px-5 sm:py-4">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="min-w-0">
+              <p className="truncate text-sm font-semibold tracking-tightish text-brand-navy">
+                {admin.fullName}
+              </p>
+              <p className="mt-0.5 text-xs text-brand-accent">
+                <span className="capitalize">{admin.profile.role}</span>
+                <span className="hidden sm:inline">
+                  {admin.platformRoleClaim
+                    ? ` · JWT: ${admin.platformRoleClaim}`
+                    : ' · JWT-claim ontbreekt (opnieuw inloggen)'}
+                </span>
+              </p>
+            </div>
+            <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto sm:justify-end sm:gap-3">
+              {showUserSearch ? <AdminUserSearch /> : null}
+              <SignOutButton />
+            </div>
           </div>
         </header>
-        <main className="flex-1 px-5 py-6">{children}</main>
+        <main className="flex-1 px-4 py-5 pb-safe sm:px-5 sm:py-7">
+          {children}
+        </main>
       </div>
     </div>
   );

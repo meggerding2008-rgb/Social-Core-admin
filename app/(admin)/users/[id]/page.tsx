@@ -173,6 +173,48 @@ export default async function UserOverviewPage({
         ) : null}
       </div>
 
+      <section className="rounded-card border border-brand-border bg-brand-white p-4">
+        <h3 className="text-xs font-semibold uppercase tracking-wide text-brand-accent">
+          Snelle acties
+        </h3>
+        <div className="mt-2 flex flex-wrap gap-2">
+          {counts.failed > 0 ? (
+            <Link
+              href={`/users/${user.id}/posts?status=mislukt`}
+              className="rounded-[10px] border border-red-200 bg-red-50 px-3 py-1.5 text-sm text-red-900 hover:border-brand-accent"
+            >
+              Mislukte posts ({counts.failed})
+            </Link>
+          ) : null}
+          <Link
+            href={`/users/${user.id}/support`}
+            className="rounded-[10px] border border-brand-border bg-brand-mist px-3 py-1.5 text-sm text-brand-navy hover:border-brand-accent"
+          >
+            Support
+          </Link>
+          <Link
+            href={`/users/${user.id}/billing`}
+            className="rounded-[10px] border border-brand-border bg-brand-mist px-3 py-1.5 text-sm text-brand-navy hover:border-brand-accent"
+          >
+            Betalingen
+          </Link>
+          {canImpersonate(admin.profile.role) ? (
+            <Link
+              href={`/users/${user.id}#impersonatie`}
+              className="rounded-[10px] border border-amber-200 bg-amber-50 px-3 py-1.5 text-sm text-brand-navy hover:border-brand-accent"
+            >
+              Impersoneren
+            </Link>
+          ) : null}
+          <Link
+            href={`/users/${user.id}/posts`}
+            className="rounded-[10px] border border-brand-border bg-brand-mist px-3 py-1.5 text-sm text-brand-navy hover:border-brand-accent"
+          >
+            Posts beheren
+          </Link>
+        </div>
+      </section>
+
       <section className="rounded-card border border-brand-border bg-brand-white p-5">
         <h3 className="text-sm font-semibold text-brand-navy">Profiel</h3>
         <dl className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">

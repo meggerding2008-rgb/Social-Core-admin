@@ -21,12 +21,12 @@ function CardGrid({
         <Link
           key={card.label}
           href={card.href}
-          className="rounded-card border border-brand-border bg-brand-white p-4 transition hover:border-brand-accent"
+          className="rounded-card border border-brand-border bg-brand-white p-4 shadow-soft transition duration-150 hover:border-brand-accent/50 hover:shadow-soft"
         >
-          <p className="text-xs font-medium uppercase tracking-wide text-brand-accent">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-brand-accent/90">
             {card.label}
           </p>
-          <p className="mt-2 text-2xl font-semibold text-brand-navy">
+          <p className="mt-2 text-2xl font-semibold tracking-tightish text-brand-navy">
             {card.value}
           </p>
           {card.hint ? (
@@ -39,7 +39,7 @@ function CardGrid({
 }
 
 export default async function DashboardPage() {
-  await requireAdmin();
+  const admin = await requireAdmin();
   const {
     userCards,
     opsCards,
@@ -47,24 +47,24 @@ export default async function DashboardPage() {
     actions,
     activity,
     system,
-  } = await getDashboardData();
+  } = await getDashboardData(admin.profile.role);
 
   return (
-    <div className="mx-auto max-w-6xl space-y-10">
+    <div className="mx-auto max-w-6xl space-y-8 sm:space-y-10">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight text-brand-navy">
+        <h1 className="text-xl font-semibold tracking-tightish text-brand-navy sm:text-2xl">
           Dashboard
         </h1>
-        <p className="mt-1 text-sm text-brand-accent">
+        <p className="mt-1.5 text-sm leading-relaxed text-brand-accent">
           Overzicht van wat aandacht nodig heeft — live data, geen mockdata.
         </p>
       </div>
 
       <section className="space-y-3">
-        <h2 className="text-sm font-semibold uppercase tracking-wide text-brand-accent">
+        <h2 className="text-[11px] font-semibold uppercase tracking-[0.08em] text-brand-accent/85">
           Gebruikers & abonnementen
         </h2>
-        <div className="rounded-card border border-brand-border bg-brand-white/60 p-4">
+        <div className="rounded-card border border-brand-border bg-brand-white/70 p-3 shadow-soft sm:p-4">
           <CardGrid cards={userCards} columns="sm:grid-cols-3" />
         </div>
       </section>
@@ -73,26 +73,28 @@ export default async function DashboardPage() {
         <h2 className="text-sm font-semibold uppercase tracking-wide text-brand-accent">
           Operationeel
         </h2>
-        <div className="rounded-card border border-brand-border bg-brand-white/60 p-4 space-y-4">
+        <div className="space-y-4 rounded-card border border-brand-border bg-brand-white/70 p-3 shadow-soft sm:p-4">
           <CardGrid
             cards={opsCards}
             columns="sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
           />
-          <div className="border-t border-brand-border pt-4">
-            <p className="mb-3 text-xs font-medium uppercase tracking-wide text-brand-accent">
-              Pop-up details
-            </p>
-            <CardGrid
-              cards={popupDetailCards}
-              columns="sm:grid-cols-2 lg:grid-cols-4"
-            />
-          </div>
+          {popupDetailCards.length > 0 ? (
+            <div className="border-t border-brand-border pt-4">
+              <p className="mb-3 text-xs font-medium uppercase tracking-wide text-brand-accent">
+                Pop-up details
+              </p>
+              <CardGrid
+                cards={popupDetailCards}
+                columns="sm:grid-cols-2 lg:grid-cols-4"
+              />
+            </div>
+          ) : null}
         </div>
       </section>
 
       <div className="grid gap-6 lg:grid-cols-2">
-        <section className="rounded-card border border-brand-border bg-brand-white p-5">
-          <h2 className="text-sm font-semibold text-brand-navy">
+        <section className="rounded-card border border-brand-border bg-brand-white p-4 shadow-soft sm:p-5">
+          <h2 className="text-sm font-semibold tracking-tightish text-brand-navy">
             Wat moet ik doen?
           </h2>
           {actions.length === 0 ? (
@@ -139,9 +141,9 @@ export default async function DashboardPage() {
           )}
         </section>
 
-        <section className="rounded-card border border-brand-border bg-brand-white p-5">
+        <section className="rounded-card border border-brand-border bg-brand-white p-4 shadow-soft sm:p-5">
           <div className="flex items-center justify-between gap-2">
-            <h2 className="text-sm font-semibold text-brand-navy">
+            <h2 className="text-sm font-semibold tracking-tightish text-brand-navy">
               Wat gebeurt er?
             </h2>
             <Link
@@ -177,8 +179,10 @@ export default async function DashboardPage() {
         </section>
       </div>
 
-      <section className="rounded-card border border-brand-border bg-brand-white p-5">
-        <h2 className="text-sm font-semibold text-brand-navy">Systeemstatus</h2>
+      <section className="rounded-card border border-brand-border bg-brand-white p-4 shadow-soft sm:p-5">
+        <h2 className="text-sm font-semibold tracking-tightish text-brand-navy">
+          Systeemstatus
+        </h2>
         <p className="mt-1 text-xs text-brand-accent">
           Gebaseerd op timestamps in bestaande tabellen. Ontbrekende data = geen
           toegang of nog geen sync.

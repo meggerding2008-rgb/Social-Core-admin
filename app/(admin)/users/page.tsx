@@ -13,6 +13,10 @@ type SearchParams = {
   q?: string;
   plan?: string;
   status?: string;
+  paymentIssue?: string;
+  hasFailedPosts?: string;
+  hasOpenSupport?: string;
+  reviewOverdue?: string;
 };
 
 export default async function UsersPage({
@@ -28,8 +32,20 @@ export default async function UsersPage({
   const q = searchParams.q ?? '';
   const plan = searchParams.plan ?? 'all';
   const status = searchParams.status ?? 'all';
+  const paymentIssue = searchParams.paymentIssue;
+  const hasFailedPosts = searchParams.hasFailedPosts;
+  const hasOpenSupport = searchParams.hasOpenSupport;
+  const reviewOverdue = searchParams.reviewOverdue;
 
-  const { rows, error } = await listUsers({ q, plan, status });
+  const { rows, error } = await listUsers({
+    q,
+    plan,
+    status,
+    paymentIssue,
+    hasFailedPosts,
+    hasOpenSupport,
+    reviewOverdue,
+  });
 
   return (
     <div className="mx-auto max-w-6xl space-y-5">
@@ -43,7 +59,15 @@ export default async function UsersPage({
         </p>
       </div>
 
-      <UserFilters q={q} plan={plan} status={status} />
+      <UserFilters
+        q={q}
+        plan={plan}
+        status={status}
+        paymentIssue={paymentIssue}
+        hasFailedPosts={hasFailedPosts}
+        hasOpenSupport={hasOpenSupport}
+        reviewOverdue={reviewOverdue}
+      />
 
       {error ? (
         <div

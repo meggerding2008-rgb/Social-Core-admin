@@ -6,7 +6,7 @@ import {
 } from '@/lib/auth/require-admin';
 import { canViewUsers } from '@/lib/auth/permissions';
 import { getUserProfile } from '@/lib/users/queries';
-import { navTabsForUser } from '@/lib/users/tabs';
+import { groupedNavTabsForUser } from '@/lib/users/tabs';
 import { isUserId } from '@/lib/users/validate-id';
 import { UserDetailHeader } from '@/components/users/UserDetailHeader';
 
@@ -49,10 +49,10 @@ export default async function UserDetailLayout({
   if (!user) notFound();
 
   // Resolve href strings server-side — never pass functions to Client Components
-  const tabs = navTabsForUser(admin.profile.role, user.id);
+  const groups = groupedNavTabsForUser(admin.profile.role, user.id);
 
   return (
-    <UserDetailHeader user={user} tabs={tabs}>
+    <UserDetailHeader user={user} groups={groups}>
       {children}
     </UserDetailHeader>
   );

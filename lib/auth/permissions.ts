@@ -119,7 +119,12 @@ export function canViewReviews(role: AdminRole): boolean {
 }
 
 export function canViewAudit(role: AdminRole): boolean {
-  return role === 'superadmin' || role === 'viewer';
+  return (
+    role === 'superadmin' ||
+    role === 'support' ||
+    role === 'content' ||
+    role === 'viewer'
+  );
 }
 
 /** Impersonation — superadmin only; never for billing without extra confirm */
